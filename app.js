@@ -15,8 +15,9 @@ const ACTION_ICONS = {
 const AQ_ICONS = ['🐠', '🐟', '🐡', '🦐', '🦀', '🐌', '🌿', '🐙', '🦈', '🐢', '🐸', '🐚'];
 const PARAMS = [
   { k: 'ph', icon: '🧪', name: 'pH', max: 14, unit: '', minSpan: 1 },
-  { k: 'kh', icon: '🔷', name: 'kH', max: 50, unit: '°', minSpan: 4, sub: 'Karbonathårdhet' },
-  { k: 'dh', icon: '💎', name: 'dH', max: 50, unit: '°', minSpan: 4, sub: 'Total hårdhet (GH)' },
+  // Nyckeln heter dh av historiska skäl; byt inte, sparad data använder den.
+  { k: 'dh', icon: '💎', name: 'GH', max: 50, unit: '°', minSpan: 4, sub: 'Total hårdhet, °dH' },
+  { k: 'kh', icon: '🔷', name: 'KH', max: 50, unit: '°', minSpan: 4, sub: 'Karbonathårdhet, °dH' },
 ];
 const DAY = 864e5;
 const $ = (s, r = document) => r.querySelector(s);

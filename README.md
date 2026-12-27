@@ -1,6 +1,6 @@
 # Akvariehistorik
 
-Dagbok och statistik för akvarier, som installerbar webbapp (PWA). Obegränsat antal akvarier, åtgärder, mätvärden (pH, kH, dH) och kommentarer. Fungerar offline.
+Dagbok och statistik för akvarier, som installerbar webbapp (PWA). Obegränsat antal akvarier, åtgärder, mätvärden (pH, GH, KH) och kommentarer. Fungerar offline.
 
 Öppna: https://nissekarlsson.github.io/akvariehistorik/
 
