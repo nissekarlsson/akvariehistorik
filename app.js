@@ -13,17 +13,36 @@ const ACTION_ICONS = {
   fiskar: '🐟', nyavaxter: '🌿', medicin: '💊', utrustning: '💡', annat: '⭐',
 };
 const AQ_ICONS = ['🐠', '🐟', '🐡', '🦐', '🦀', '🐌', '🌿', '🐙', '🦈', '🐢', '🐸', '🐚'];
+// k är nyckeln i sparad data: byt aldrig (dh = GH av historiska skäl). De MAIN första visas alltid i formuläret.
+const MAIN = 6;
 const PARAMS = [
-  { k: 'ph', icon: '🧪', name: 'pH', max: 14, unit: '', minSpan: 1 },
-  // Nyckeln heter dh av historiska skäl; byt inte, sparad data använder den.
-  { k: 'dh', icon: '💎', name: 'GH', max: 50, unit: '°', minSpan: 4, sub: 'Total hårdhet, °dH' },
-  { k: 'kh', icon: '🔷', name: 'KH', max: 50, unit: '°', minSpan: 4, sub: 'Karbonathårdhet, °dH' },
+  { k: 'ph', icon: '🧪', name: 'pH', sub: 'Surhetsgrad', unit: '', max: 14, minSpan: 1 },
+  { k: 'dh', icon: '💎', name: 'GH', sub: 'Total hårdhet', unit: '°', max: 50, minSpan: 4 },
+  { k: 'kh', icon: '🔷', name: 'KH', sub: 'Karbonathårdhet', unit: '°', max: 50, minSpan: 4 },
+  { k: 'temp', icon: '🌡️', name: 'Temp', sub: 'Temperatur', unit: ' °C', max: 50, minSpan: 4 },
+  { k: 'no2', icon: '🔴', name: 'NO₂', sub: 'Nitrit', unit: ' mg/l', max: 100, minSpan: 0.1 },
+  { k: 'no3', icon: '🔶', name: 'NO₃', sub: 'Nitrat', unit: ' mg/l', max: 1000, minSpan: 10 },
+  { k: 'nh4', icon: '💛', name: 'NH₃/NH₄', sub: 'Ammoniak/ammonium', unit: ' mg/l', max: 100, minSpan: 0.1 },
+  { k: 'po4', icon: '🔵', name: 'PO₄', sub: 'Fosfat', unit: ' mg/l', max: 100, minSpan: 0.5 },
+  { k: 'fe', icon: '🔩', name: 'Fe', sub: 'Järn', unit: ' mg/l', max: 50, minSpan: 0.1 },
+  { k: 'k', icon: '🍌', name: 'K', sub: 'Kalium', unit: ' mg/l', max: 2000, minSpan: 10 },
+  { k: 'mg', icon: '✨', name: 'Mg', sub: 'Magnesium', unit: ' mg/l', max: 5000, minSpan: 10 },
+  { k: 'ca', icon: '🐚', name: 'Ca', sub: 'Kalcium', unit: ' mg/l', max: 2000, minSpan: 20 },
+  { k: 'co2', icon: '☁️', name: 'CO₂', sub: 'Koldioxid', unit: ' mg/l', max: 500, minSpan: 10 },
+  { k: 'o2', icon: '💨', name: 'O₂', sub: 'Syre', unit: ' mg/l', max: 50, minSpan: 4 },
+  { k: 'cl', icon: '🏊', name: 'Cl₂', sub: 'Klor', unit: ' mg/l', max: 50, minSpan: 0.1 },
+  { k: 'cu', icon: '🥉', name: 'Cu', sub: 'Koppar', unit: ' mg/l', max: 50, minSpan: 0.1 },
+  { k: 'si', icon: '🔘', name: 'SiO₂', sub: 'Kisel (silikat)', unit: ' mg/l', max: 200, minSpan: 1 },
+  { k: 'ec', icon: '⚡', name: 'EC', sub: 'Ledningsförmåga', unit: ' µS/cm', max: 100000, minSpan: 100 },
+  { k: 'tds', icon: '🔬', name: 'TDS', sub: 'Lösta ämnen', unit: ' ppm', max: 100000, minSpan: 50 },
+  { k: 'sal', icon: '🧂', name: 'Salt', sub: 'Salthalt', unit: ' ‰', max: 100, minSpan: 2 },
 ];
+const unitOf = p => p.unit === '°' ? '°dH' : p.unit.trim();
 const DAY = 864e5;
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const ico = i => `<span class="ico" aria-hidden="true">${i}</span>`;
-const num = (n, d = 2) => n.toLocaleString('sv-SE', { maximumFractionDigits: d });
+const num = (n, d = 3) => n.toLocaleString('sv-SE', { maximumFractionDigits: d });
 const pad = n => String(n).padStart(2, '0');
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 const ms = iso => Date.parse(iso + 'T00:00:00Z');
@@ -60,7 +79,7 @@ function clean(raw) {
           id: String(e.id || crypto.randomUUID()), date: e.date,
           actions: (Array.isArray(e.actions) ? e.actions : []).filter(x => Object.hasOwn(ACTIONS, x)),
           other: String(e.other ?? ''), pct: n(e.pct, 100),
-          ph: n(e.ph, 14), kh: n(e.kh, 50), dh: n(e.dh, 50), note: String(e.note ?? ''),
+          ...Object.fromEntries(PARAMS.map(p => [p.k, n(e[p.k], p.max)])), note: String(e.note ?? ''),
         };
       }),
     };
@@ -106,8 +125,8 @@ function dashboard() {
       const es = sorted(a), w = es.find(e => e.actions.includes('vatten'));
       return `<article class="card"><a href="${esc(go(a))}">
         <div class="who"><span class="badge" aria-hidden="true" style="--h:${(AQ_ICONS.indexOf(a.icon) * 150 + 190) % 360}">${a.icon}</span><div><h2>${esc(a.name)}</h2>${a.desc ? `<p class="muted">${esc(a.desc)}</p>` : ''}</div></div>
-        <div class="vals">${PARAMS.map(p => { const e = es.find(e => e[p.k] != null);
-          return `<div><span>${ico(p.icon)}${p.name}</span><b>${e ? num(e[p.k]) + p.unit : '–'}</b></div>`; }).join('')}</div>
+        <div class="vals">${PARAMS.slice(0, MAIN).map((p, i) => { const e = es.find(e => e[p.k] != null);
+          return !e && i > 2 ? '' : `<div><span>${ico(p.icon)}${p.name}</span><b>${e ? `${num(e[p.k])}<small>${p.unit}</small>` : '–'}</b></div>`; }).join('')}</div>
         <p class="muted">${ico('💧')}${w ? `Vattenbyte ${ago(w.date)}` : 'Inget vattenbyte ännu'}<br>${ico('📅')}Startat ${fmtDate(a.start)} (${age(a.start)})</p></a>
         <button class="btn wide" data-do="entry" data-id="${esc(a.id)}" aria-label="Ny åtgärd i ${esc(a.name)}">+ Ny åtgärd</button></article>`;
     }).join('')}</div>` : `<div class="card empty"><div class="big" aria-hidden="true">🐠</div><h2>Inga akvarier ännu</h2><p class="muted">Lägg till ditt första akvarium för att börja föra historik.</p></div>`) +
@@ -158,12 +177,13 @@ function statistics(a) {
 
   for (const p of PARAMS) {
     const pts = es.filter(e => e[p.k] != null).map(e => ({ d: e.date, v: e[p.k] }));
-    h += `<section class="card"><h2 class="sect">${ico(p.icon)}${p.name}</h2>${p.sub ? `<p class="muted">${p.sub}</p>` : ''}`;
+    if (!pts.length && PARAMS.indexOf(p) > 2) continue;
+    h += `<section class="card"><h2 class="sect">${ico(p.icon)}${p.name}</h2><p class="muted">${p.sub}${p.unit ? `, ${unitOf(p)}` : ''}</p>`;
     if (!pts.length) h += '<p class="muted">Inga mätvärden under perioden.</p>';
     else {
       const v = pts.map(x => x.v), lo = Math.min(...v), hi = Math.max(...v);
       h += `<div class="range">${lo === hi ? num(lo) : `${num(lo)} – ${num(hi)}`}${p.unit}</div>
-        <p class="muted">Lägst – högst. Snitt ${num(avg(v))}${p.unit}, senast ${num(v.at(-1))}${p.unit}, ${plural(v.length, 'mätning', 'mätningar')}.</p>`;
+        <p class="muted">Lägst – högst. Snitt ${num(avg(v), hi < 1 ? 3 : 2)}${p.unit}, senast ${num(v.at(-1))}${p.unit}, ${plural(v.length, 'mätning', 'mätningar')}.</p>`;
       if (pts.length > 1) h += lineChart(p, pts, lo, hi, W);
     }
     h += '</section>';
@@ -178,17 +198,19 @@ function statistics(a) {
     `<div class="hbar"><span>${ico(icons[l])}${esc(l)}</span><div><i style="width:${n / rows[0][1] * 82}%"></i>${n}</div></div>`).join('')}</section>`;
 
   const meas = es.filter(e => PARAMS.some(p => e[p.k] != null)).reverse();
-  if (meas.length) h += `<details class="card"><summary>Alla mätvärden i tabell</summary><table><thead><tr><th>Datum</th>${PARAMS.map(p => `<th>${p.name}</th>`).join('')}</tr></thead><tbody>${meas.map(e =>
-    `<tr><td>${fmtDate(e.date)}</td>${PARAMS.map(p => `<td>${e[p.k] != null ? num(e[p.k]) : '–'}</td>`).join('')}</tr>`).join('')}</tbody></table></details>`;
+  const cols = PARAMS.filter(p => meas.some(e => e[p.k] != null));
+  if (meas.length) h += `<details class="card"><summary>Alla mätvärden i tabell</summary><div class="scroll" tabindex="0"><table><thead><tr><th>Datum</th>${cols.map(p => `<th>${p.name}</th>`).join('')}</tr></thead><tbody>${meas.map(e =>
+    `<tr><td>${fmtDate(e.date)}</td>${cols.map(p => `<td>${e[p.k] != null ? num(e[p.k]) : '–'}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
   $('#body').innerHTML = h;
 }
 
 const niceStep = r => { const m = 10 ** Math.floor(Math.log10(r)), f = r / m; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * m; };
 function lineChart(p, pts, lo, hi, W) {
-  const H = 170, L = 34, R = 14, T = 28, B = 24;
+  const H = 170, R = 14, T = 28, B = 24;
   const span = Math.max(hi - lo, p.minSpan), mid = (hi + lo) / 2, step = niceStep(span / 3);
   const y0 = Math.max(0, Math.floor((mid - span / 2) / step + 1e-9) * step);
   const y1 = Math.ceil((mid + span / 2) / step - 1e-9) * step;
+  const L = 12 + 7 * Math.max(...[y0, y0 + step, y1].map(v => num(v).length), 3);
   const t0 = ms(pts[0].d), t1 = ms(pts.at(-1).d);
   const x = d => t1 === t0 ? (L + W - R) / 2 : L + 6 + (ms(d) - t0) / (t1 - t0) * (W - L - R - 6);
   const y = v => T + (y1 - v) / (y1 - y0) * (H - T - B);
@@ -296,21 +318,22 @@ function aquariumForm(a) {
 }
 
 function entryForm(a, e) {
+  const field = p => `<div><label for="${p.k}">${ico(p.icon)}${p.name}<small>${p.sub}${p.unit ? `, ${unitOf(p)}` : ''}</small></label><input id="${p.k}" inputmode="decimal" autocomplete="off" value="${e?.[p.k] != null ? String(e[p.k]).replace('.', ',') : ''}"></div>`;
   open_(`<form novalidate><h2>${e ? 'Redigera åtgärd' : 'Ny åtgärd'}</h2><p class="muted" style="margin:-10px 0 12px">${esc(a.name)}</p>
     <div class="f"><label for="d">Datum</label><input id="d" type="date" min="${a.start}" max="${today()}" value="${e?.date || today()}"></div>
     <fieldset><legend>Vad gjorde du?</legend><div class="chips">${Object.entries(ACTIONS).map(([k, l]) =>
       `<label><input type="checkbox" name="act" value="${k}" ${e?.actions.includes(k) ? 'checked' : ''}>${ico(ACTION_ICONS[k])}${l}</label>`).join('')}</div></fieldset>
     <div class="f" id="pf"><label for="pct">Hur mycket vatten byttes? (%, valfritt)</label><input id="pct" inputmode="decimal" autocomplete="off" value="${e?.pct != null ? num(e.pct) : ''}"></div>
     <div class="f" id="of"><label for="ot">Egen åtgärd (valfritt)</label><input id="ot" maxlength="60" autocomplete="off" value="${esc(e?.other)}"></div>
-    <fieldset><legend>Mätvärden (valfritt)</legend><div class="three">${PARAMS.map(p =>
-      `<div><label for="${p.k}">${ico(p.icon)}${p.name}</label><input id="${p.k}" inputmode="decimal" autocomplete="off" value="${e?.[p.k] != null ? num(e[p.k]) : ''}"></div>`).join('')}</div></fieldset>
+    <fieldset><legend>Mätvärden (valfritt)</legend><div class="two">${PARAMS.slice(0, MAIN).map(field).join('')}</div>
+      <details class="more" ${PARAMS.slice(MAIN).some(p => e?.[p.k] != null) ? 'open' : ''}><summary>Fler mätvärden</summary><div class="two">${PARAMS.slice(MAIN).map(field).join('')}</div></details></fieldset>
     <div class="f"><label for="no">Kommentar</label><textarea id="no" maxlength="5000">${esc(e?.note)}</textarea></div>
     ${buttons}${e ? `<button type="button" class="btn danger wide" style="margin-top:10px" data-do="delEn" data-id="${esc(a.id)}" data-entry="${esc(e.id)}">Ta bort åtgärd</button>` : ''}</form>`, f => {
     const read = (id, name, max) => {
       const s = $('#' + id, f).value.trim().replace(',', '.');
       if (!s) return null;
-      if (!/^\d+(\.\d+)?$/.test(s) || +s > max) throw new Error(`${name} ska vara ett tal mellan 0 och ${max}.`);
-      return Math.round(+s * 100) / 100;
+      if (!/^\d+(\.\d+)?$/.test(s) || +s > max) throw new Error(`${name} ska vara ett tal mellan 0 och ${num(max)}.`);
+      return Math.round(+s * 1000) / 1000;
     };
     const date = $('#d', f).value;
     if (!validDate(date) || date > today()) throw new Error('Ange ett datum som inte ligger i framtiden.');

@@ -1,5 +1,5 @@
 // Höj VERSION vid varje ändring av appens filer, annars får installerade appar inte uppdateringen.
-const VERSION = 2;
+const VERSION = 3;
 const PREFIX = 'akvariehistorik-';
 const CACHE = PREFIX + 'v' + VERSION;
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest',
