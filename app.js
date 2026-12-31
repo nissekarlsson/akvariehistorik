@@ -151,11 +151,16 @@ function detail(a, stats) {
   if (stats) statistics(a); else history_(a);
 }
 
+// En kompakt rad per dag, datum som ÅÅMMDD. Lång rad skrollas i sidled. Varje åtgärd är en klickbar del av raden.
+const ymd = iso => iso.slice(2).replaceAll('-', '');
 function history_(a) {
-  $('#body').innerHTML = a.entries.length ? sorted(a).map(e => `<button class="card entry" data-do="entry" data-id="${esc(a.id)}" data-entry="${esc(e.id)}">
-    <time datetime="${e.date}">${fmtDate(e.date)}</time> <span class="muted">${ago(e.date)}</span>
-    <div class="tags">${labels(e).map(l => `<span class="tag">${l}</span>`).join('')}${PARAMS.filter(p => e[p.k] != null).map(p => `<span class="tag m">${ico(p.icon)}${p.name} ${num(e[p.k])}${p.unit}</span>`).join('')}</div>
-    ${e.note ? `<p>${esc(e.note)}</p>` : ''}</button>`).join('')
+  const byDay = [];
+  sorted(a).reverse().forEach(e => { const d = byDay.at(-1); if (d?.date === e.date) d.es.push(e); else byDay.push({ date: e.date, es: [e] }); });
+  const text = e => [...labels(e), ...PARAMS.filter(p => e[p.k] != null).map(p => `${ico(p.icon)}${p.name} ${num(e[p.k])}${p.unit}`)].join(' · ')
+    + (e.note ? `${e.actions.length || PARAMS.some(p => e[p.k] != null) ? ' · ' : ''}<span class="muted">${esc(e.note)}</span>` : '');
+  const attrs = e => `data-do="entry" data-id="${esc(a.id)}" data-entry="${esc(e.id)}"`;
+  $('#body').innerHTML = a.entries.length ? `<div class="card log">${byDay.reverse().map(({ date, es }) =>
+    `<div class="day"><time datetime="${date}">${ymd(date)}</time><div class="line">${es.map(e => `<button class="ent" ${attrs(e)}>${text(e)}</button>`).join('')}</div></div>`).join('')}</div>`
     : '<div class="card empty"><div class="big" aria-hidden="true">📖</div><h2>Ingen historik ännu</h2><p class="muted">Lägg till ett vattenbyte, ett mätvärde eller en kommentar.</p></div>';
 }
 
