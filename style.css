@@ -40,6 +40,7 @@ main { max-width: 720px; margin: auto; padding: 14px 12px calc(100px + env(safe-
 #list .card { margin: 0; display: flex; flex-direction: column; gap: 10px; }
 #list a { color: inherit; text-decoration: none; display: flex; flex-direction: column; gap: 10px; flex: 1; }
 #list h2 { font-size: 1.15rem; line-height: 1.25; }
+.acts { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: .95rem; }
 .vals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .vals > div { background: var(--soft); border-radius: 10px; padding: 6px 10px; }
 .vals b { display: block; font-size: 1.15rem; }
@@ -82,7 +83,7 @@ th:first-child, td:first-child { text-align: left; }
 dialog { border: 0; border-radius: 20px; background: var(--surface); color: var(--ink); width: min(560px, calc(100vw - 20px)); max-height: calc(100dvh - 24px); padding: 18px; }
 dialog::backdrop { background: rgba(0,0,0,.55); }
 dialog h2 { font-size: 1.25rem; margin-bottom: 12px; }
-label, legend { display: block; font-weight: 600; font-size: .92rem; margin-bottom: 4px; padding: 0; }
+label, legend, .lbl { display: block; font-weight: 600; font-size: .92rem; margin-bottom: 4px; padding: 0; }
 input:not([type=checkbox]):not([type=radio]):not([type=file]), textarea { width: 100%; min-height: 48px; padding: 10px 12px; border: 1px solid var(--axis); border-radius: 11px; background: var(--page); }
 textarea { min-height: 84px; resize: vertical; display: block; }
 .f { margin-bottom: 14px; }
@@ -99,6 +100,18 @@ fieldset { border: 0; padding: 0; margin: 0 0 14px; min-width: 0; }
 .vals small { font-size: .72rem; font-weight: 500; }
 .scroll { overflow-x: auto; }
 .scroll th, .scroll td { white-space: nowrap; padding: 7px 8px; }
+.calval { font-weight: 500; }
+.cal { border: 1px solid var(--axis); border-radius: 11px; padding: 6px; background: var(--page); }
+.cal .head { display: flex; align-items: center; }
+.cal .head b { flex: 1; text-align: center; }
+.cal .head b::first-letter { text-transform: uppercase; }
+.cal .head button { min-width: 40px; min-height: 42px; border: 0; background: none; border-radius: 10px; color: var(--accent); font-size: 1.3rem; font-weight: 700; }
+.cal .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+.cal .grid span { font-size: .75rem; color: var(--ink2); padding: 2px 0; }
+.cal .grid button { min-height: 42px; border: 0; background: none; border-radius: 10px; font-variant-numeric: tabular-nums; }
+.cal .grid [aria-current=date] { box-shadow: inset 0 0 0 1.5px var(--accent); font-weight: 700; }
+.cal .grid [aria-pressed=true] { background: var(--accent); color: var(--on-accent); font-weight: 700; }
+.today { margin-top: 8px; min-height: 40px; }
 .err { color: var(--danger); font-weight: 600; margin-bottom: 12px; }
 .row { display: flex; gap: 10px; }
 .row > * { flex: 1; }

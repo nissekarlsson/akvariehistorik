@@ -5,12 +5,12 @@ const ACTIONS = {
   vatten: 'Vattenbyte', filterbyte: 'Filterbyte', filterrengoring: 'Filterrengöring',
   rengoring: 'Rengöring', godsling: 'Gödsling', vaxter: 'Växtskötsel',
   fiskar: 'Nya djur', nyavaxter: 'Nya växter', medicin: 'Medicinering',
-  utrustning: 'Utrustning', annat: 'Annat',
+  utrustning: 'Utrustning', omstart: 'Omstart', annat: 'Annat',
 };
 // Bara emojier som även äldre Samsung-telefoner kan visa.
 const ACTION_ICONS = {
   vatten: '💧', filterbyte: '🔄', filterrengoring: '🌀', rengoring: '🧽', godsling: '🌱', vaxter: '✂️',
-  fiskar: '🐟', nyavaxter: '🌿', medicin: '💊', utrustning: '💡', annat: '⭐',
+  fiskar: '🐟', nyavaxter: '🌿', medicin: '💊', utrustning: '💡', omstart: '♻️', annat: '⭐',
 };
 const AQ_ICONS = ['🐠', '🐟', '🐡', '🦐', '🦀', '🐌', '🌿', '🐙', '🦈', '🐢', '🐸', '🐚'];
 // k är nyckeln i sparad data: byt aldrig (dh = GH av historiska skäl). De MAIN första visas alltid i formuläret.
@@ -51,7 +51,8 @@ const days = (a, b) => Math.round((ms(b) - ms(a)) / DAY);
 const fmtDate = (iso, o = { day: 'numeric', month: 'short', year: 'numeric' }) =>
   new Date(ms(iso)).toLocaleDateString('sv-SE', { ...o, timeZone: 'UTC' });
 const plural = (n, one, many) => `${num(n)} ${n === 1 ? one : many}`;
-const ago = iso => { const n = days(iso, today()); return n <= 0 ? 'i dag' : n === 1 ? 'i går' : `för ${n} dagar sedan`; };
+const ago = iso => { const n = days(iso, today());
+  return n === 0 ? 'i dag' : n === 1 ? 'i går' : n === -1 ? 'i morgon' : n < 0 ? `om ${-n} dagar` : `för ${n} dagar sedan`; };
 const age = iso => {
   const n = Math.max(0, days(iso, today()));
   return n < 60 ? plural(n, 'dag', 'dagar') : n < 730 ? plural(Math.floor(n / 30.44), 'månad', 'månader') : `${num(n / 365.25, 1)} år`;
@@ -99,6 +100,9 @@ function save(next) {
   navigator.storage?.persist?.().catch(() => {});
 }
 const copy = () => structuredClone(db);
+// Datum spärras aldrig mot varandra (fel ska gå att rätta), så historik kan ligga före start eller i framtiden.
+const firstDate = a => [a.start, ...a.entries.map(e => e.date)].sort()[0];
+const lastDate = a => [today(), ...a.entries.map(e => e.date)].sort().at(-1);
 const find = (id, d = db) => d.aquariums.find(a => a.id === id);
 // Nyast först; inom samma dag senast inlagd först.
 const sorted = a => a.entries.map((e, i) => [e, i]).sort((x, y) => y[0].date.localeCompare(x[0].date) || y[1] - x[1]).map(x => x[0]);
@@ -122,12 +126,17 @@ function dashboard() {
   const list = db.aquariums;
   $('#main').innerHTML = (installEvt ? '<button class="btn wide" data-do="install" style="margin-bottom:12px">Installera appen på telefonen</button>' : '') +
     (list.length ? `<p class="muted">${plural(list.length, 'akvarium', 'akvarier')}</p><div id="list">${list.map(a => {
-      const es = sorted(a), w = es.find(e => e.actions.includes('vatten'));
+      const es = sorted(a);
+      // De senaste åtgärderna, nyast först. Hela historiken finns inne i akvariet.
+      const acts = es.flatMap(e => labels(e).map(l => `<li>${l} <span class="muted">${ago(e.date)}</span></li>`)).slice(0, 5);
+      // Bara värden som faktiskt har fyllts i, inga platshållare.
+      const vals = PARAMS.map(p => { const e = es.find(e => e[p.k] != null);
+        return e ? `<div><span>${ico(p.icon)}${p.name}</span><b>${num(e[p.k])}<small>${p.unit}</small></b></div>` : ''; }).join('');
       return `<article class="card"><a href="${esc(go(a))}">
         <div class="who"><span class="badge" aria-hidden="true" style="--h:${(AQ_ICONS.indexOf(a.icon) * 150 + 190) % 360}">${a.icon}</span><div><h2>${esc(a.name)}</h2>${a.desc ? `<p class="muted">${esc(a.desc)}</p>` : ''}</div></div>
-        <div class="vals">${PARAMS.slice(0, MAIN).map((p, i) => { const e = es.find(e => e[p.k] != null);
-          return !e && i > 2 ? '' : `<div><span>${ico(p.icon)}${p.name}</span><b>${e ? `${num(e[p.k])}<small>${p.unit}</small>` : '–'}</b></div>`; }).join('')}</div>
-        <p class="muted">${ico('💧')}${w ? `Vattenbyte ${ago(w.date)}` : 'Inget vattenbyte ännu'}<br>${ico('📅')}Startat ${fmtDate(a.start)} (${age(a.start)})</p></a>
+        ${acts.length ? `<ul class="acts">${acts.join('')}</ul>` : ''}
+        ${vals ? `<div class="vals">${vals}</div>` : ''}
+        <p class="muted">${ico('📅')}Startat ${fmtDate(a.start)} (${age(a.start)})</p></a>
         <button class="btn wide" data-do="entry" data-id="${esc(a.id)}" aria-label="Ny åtgärd i ${esc(a.name)}">+ Ny åtgärd</button></article>`;
     }).join('')}</div>` : `<div class="card empty"><div class="big" aria-hidden="true">🐠</div><h2>Inga akvarier ännu</h2><p class="muted">Lägg till ditt första akvarium för att börja föra historik.</p></div>`) +
     '<button class="btn primary fab" data-do="aquarium">+ Akvarium</button>';
@@ -155,13 +164,13 @@ const avg = v => v.reduce((s, x) => s + x, 0) / v.length;
 let charts = [];
 function statistics(a) {
   const now = today();
-  const from = period === 'all' ? a.start : [isoOf(ms(now) - (period - 1) * DAY), a.start].sort()[1];
+  const from = period === 'all' ? firstDate(a) : [isoOf(ms(now) - (period - 1) * DAY), firstDate(a)].sort()[1];
   const es = sorted(a).reverse().filter(e => e.date >= from);
   const water = es.filter(e => e.actions.includes('vatten'));
   const wd = [...new Set(water.map(e => e.date))];
   const gap = wd.length > 1 ? days(wd[0], wd.at(-1)) / (wd.length - 1) : null;
   const pcts = water.filter(e => e.pct != null).map(e => e.pct);
-  const lastW = sorted(a).find(e => e.actions.includes('vatten'));
+  const lastW = sorted(a).find(e => e.actions.includes('vatten') && e.date <= now);
   const tile = (l, v, s) => `<div class="card"><span class="muted">${l}</span><b>${v}</b><span class="muted">${s}</span></div>`;
   charts = [];
   const W = Math.max(200, Math.min(innerWidth, 720) - 54);
@@ -189,7 +198,7 @@ function statistics(a) {
     h += '</section>';
   }
 
-  if (water.length) h += `<section class="card">${monthChart(water, from, now, W)}</section>`;
+  if (water.length) h += `<section class="card">${monthChart(water, from, lastDate(a), W)}</section>`;
 
   const count = {}, icons = {};
   es.forEach(e => e.actions.forEach(k => { const l = k === 'annat' && e.other ? e.other : ACTIONS[k]; count[l] = (count[l] || 0) + 1; icons[l] = ACTION_ICONS[k]; }));
@@ -230,13 +239,13 @@ function lineChart(p, pts, lo, hi, W) {
     </svg><div class="tip" hidden></div></div>`;
 }
 
-function monthChart(water, from, now, W) {
+function monthChart(water, from, to, W) {
   const idx = s => +s.slice(0, 4) * 12 + +s.slice(5, 7) - 1;
-  const byYear = idx(now) - idx(from) >= 24;
+  const byYear = idx(to) - idx(from) >= 24;
   const k = s => byYear ? +s.slice(0, 4) : idx(s);
-  const a = k(from), b = k(now), n = b - a + 1;
+  const a = k(from), b = k(to), n = b - a + 1;
   const vals = Array(n).fill(0);
-  water.forEach(e => { if (e.date <= now) vals[k(e.date) - a]++; });
+  water.forEach(e => { vals[k(e.date) - a]++; });
   const H = 150, T = 28, B = 24, max = Math.max(...vals), slot = W / n, bw = Math.min(24, Math.max(3, slot - 2));
   const name = (i, long) => byYear ? String(a + i) : fmtDate(`${Math.floor((a + i) / 12)}-${pad((a + i) % 12 + 1)}-01`, long ? { month: 'long', year: 'numeric' } : { month: 'short' }).replace('.', '');
   const every = Math.ceil(34 / slot);
@@ -303,13 +312,11 @@ function aquariumForm(a) {
     <div class="f"><label for="de">Kort beskrivning</label><textarea id="de" maxlength="500" placeholder="T.ex. 180 liter, sällskapsakvarium">${esc(a?.desc)}</textarea></div>
     <fieldset><legend>Ikon</legend><div class="chips pick">${AQ_ICONS.map((x, i) =>
       `<label><input type="radio" name="icon" value="${x}" aria-label="Ikon ${i + 1}" ${x === icon ? 'checked' : ''}>${x}</label>`).join('')}</div></fieldset>
-    <div class="f"><label for="s">Startdatum</label><input id="s" type="date" max="${today()}" value="${a?.start || today()}"></div>
+    <div class="f"><label for="s">Startdatum</label><input id="s" type="date" value="${a?.start || today()}"></div>
     ${buttons}${a ? `<button type="button" class="btn danger wide" style="margin-top:10px" data-do="delAq" data-id="${esc(a.id)}">Ta bort akvarium</button>` : ''}</form>`, f => {
     const icon = $('[name=icon]:checked', f).value, name = $('#n', f).value.trim(), desc = $('#de', f).value.trim(), start = $('#s', f).value;
     if (!name) throw new Error('Ange ett namn.');
-    if (!validDate(start) || start > today()) throw new Error('Ange ett startdatum som inte ligger i framtiden.');
-    const first = a?.entries.map(e => e.date).sort()[0];
-    if (first && start > first) throw new Error(`Det finns historik från ${fmtDate(first)}. Startdatum kan inte vara senare än så.`);
+    if (!validDate(start)) throw new Error('Ange ett giltigt startdatum.');
     const d = copy();
     if (a) Object.assign(find(a.id, d), { name, desc, start, icon });
     else d.aquariums.push({ id: crypto.randomUUID(), name, desc, start, icon, entries: [] });
@@ -317,10 +324,30 @@ function aquariumForm(a) {
   });
 }
 
+// Kalender i stället för datumfält: ett klick på en dag räcker. Datumet ligger i ett dolt fält med samma id.
+function calendar(c) {
+  const v = $('input', c).value, [y, m] = c.dataset.m.split('-').map(Number), t = today();
+  const lead = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7, n = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const nav = (st, l, txt) => `<button type="button" data-do="calNav" data-step="${st}" aria-label="${l}">${txt}</button>`;
+  let g = '';
+  for (let d = 1; d <= n; d++) { const iso = `${y}-${pad(m)}-${pad(d)}`;
+    g += `<button type="button" data-do="calDay" data-v="${iso}" aria-label="${fmtDate(iso, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}" aria-pressed="${iso === v}"${iso === t ? ' aria-current="date"' : ''}${d === 1 && lead ? ` style="grid-column:${lead + 1}"` : ''}>${d}</button>`; }
+  $('.calbody', c).innerHTML = `<div class="head">${nav(-12, 'Föregående år', '«')}${nav(-1, 'Föregående månad', '‹')}<b aria-live="polite">${fmtDate(`${y}-${pad(m)}-01`, { month: 'long', year: 'numeric' })}</b>${nav(1, 'Nästa månad', '›')}${nav(12, 'Nästa år', '»')}</div>
+    <div class="grid">${['må', 'ti', 'on', 'to', 'fr', 'lö', 'sö'].map(x => `<span aria-hidden="true">${x}</span>`).join('')}${g}</div>`;
+  $('.calval', c.parentNode).textContent = fmtDate(v, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+}
+function calStep(c, st) {
+  const [y, m] = c.dataset.m.split('-').map(Number), i = y * 12 + m - 1 + st;
+  c.dataset.m = `${String(Math.floor(i / 12)).padStart(4, '0')}-${pad(i % 12 + 1)}`;
+  calendar(c);
+}
+
 function entryForm(a, e) {
   const field = p => `<div><label for="${p.k}">${ico(p.icon)}${p.name}<small>${p.sub}${p.unit ? `, ${unitOf(p)}` : ''}</small></label><input id="${p.k}" inputmode="decimal" autocomplete="off" value="${e?.[p.k] != null ? String(e[p.k]).replace('.', ',') : ''}"></div>`;
   open_(`<form novalidate><h2>${e ? 'Redigera åtgärd' : 'Ny åtgärd'}</h2><p class="muted" style="margin:-10px 0 12px">${esc(a.name)}</p>
-    <div class="f"><label for="d">Datum</label><input id="d" type="date" min="${a.start}" max="${today()}" value="${e?.date || today()}"></div>
+    <div class="f" role="group" aria-labelledby="dl"><span class="lbl" id="dl">Datum: <span class="calval"></span></span>
+      <div class="cal" data-m="${(e?.date || today()).slice(0, 7)}"><input type="hidden" id="d" value="${e?.date || today()}"><div class="calbody"></div></div>
+      <button type="button" class="btn today" data-do="calToday">I dag</button></div>
     <fieldset><legend>Vad gjorde du?</legend><div class="chips">${Object.entries(ACTIONS).map(([k, l]) =>
       `<label><input type="checkbox" name="act" value="${k}" ${e?.actions.includes(k) ? 'checked' : ''}>${ico(ACTION_ICONS[k])}${l}</label>`).join('')}</div></fieldset>
     <div class="f" id="pf"><label for="pct">Hur mycket vatten byttes? (%, valfritt)</label><input id="pct" inputmode="decimal" autocomplete="off" value="${e?.pct != null ? num(e.pct) : ''}"></div>
@@ -336,8 +363,7 @@ function entryForm(a, e) {
       return Math.round(+s * 1000) / 1000;
     };
     const date = $('#d', f).value;
-    if (!validDate(date) || date > today()) throw new Error('Ange ett datum som inte ligger i framtiden.');
-    if (date < a.start) throw new Error(`Datumet är före akvariets start (${fmtDate(a.start)}).`);
+    if (!validDate(date)) throw new Error('Ange ett giltigt datum.');
     const actions = [...f.querySelectorAll('[name=act]:checked')].map(x => x.value);
     const n = { date, actions, other: actions.includes('annat') ? $('#ot', f).value.trim() : '',
       pct: actions.includes('vatten') ? read('pct', 'Vattenmängd', 100) : null, note: $('#no', f).value.trim() };
@@ -352,6 +378,7 @@ function entryForm(a, e) {
     $('#pf').hidden = !$('[value=vatten]', f).checked; $('#of').hidden = !$('[value=annat]', f).checked;
   };
   f.onchange = sync; sync();
+  calendar($('.cal', f));
 }
 
 function menu() {
@@ -382,6 +409,9 @@ addEventListener('click', async ev => {
   switch (b.dataset.do) {
     case 'menu': menu(); break;
     case 'close': dlg.close(); break;
+    case 'calNav': { const c = b.closest('.cal'); calStep(c, +b.dataset.step); $(`[data-step="${b.dataset.step}"]`, c).focus(); break; }
+    case 'calDay': case 'calToday': { const c = $('.cal', b.closest('.f')), v = b.dataset.v || today();
+      $('input', c).value = v; c.dataset.m = v.slice(0, 7); calendar(c); $(`[data-v="${v}"]`, c).focus(); break; }
     case 'aquarium': aquariumForm(a); break;
     case 'entry': entryForm(a, e); break;
     case 'period': period = b.dataset.v === 'all' ? 'all' : +b.dataset.v; { const y = scrollY; route(); scrollTo(0, y); } break;
